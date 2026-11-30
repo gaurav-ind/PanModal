@@ -104,6 +104,10 @@ public extension PanModalPresentable where Self: UIViewController {
         return shouldRoundTopCorners
     }
 
+    var panModalWidthRatio: CGFloat {
+        return PanModalDefaults.widthRatio(self)
+    }
+
     var closeButtonConfig: CloseButtonConfig {
         return .default
     }
@@ -135,5 +139,26 @@ public extension PanModalPresentable where Self: UIViewController {
     func panModalDidDismiss() {
 
     }
+}
+
+/**
+ App-wide defaults for presentables that don't override the matching property.
+ */
+public enum PanModalDefaults {
+    /// Width ratio for presentables that don't override `panModalWidthRatio`. Re-read on every
+    /// layout pass, so it can follow the current traits (e.g. a foldable switching screens).
+    /// Default: half width, centred, on iPad; full width elsewhere.
+    public static var widthRatio: (UIViewController) -> CGFloat = { _ in
+        UIDevice.current.userInterfaceIdiom == .pad ? 0.5 : 1.0
+    }
+
+    /// Whether presenting calls `beginAppearanceTransition`/`endAppearanceTransition` on the
+    /// presenting controller (its viewWillDisappear/viewDidDisappear, and the appear pair on
+    /// dismissal). Receives the presenting controller; read once per presentation. Default true.
+    /// While a controller is in that "disappeared" state UIKit stops delivering safe-area updates
+    /// to it, so a size or trait change with a sheet open (rotation, a foldable switching screens)
+    /// leaves the page behind with stale insets until dismissal. UIKit's own non-fullscreen styles
+    /// (sheets, overFullScreen) don't make these calls; returning false matches them.
+    public static var callsPresenterAppearanceTransitions: (UIViewController) -> Bool = { _ in true }
 }
 #endif

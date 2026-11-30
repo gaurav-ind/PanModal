@@ -24,6 +24,9 @@ import UIKit
 
 public class PanModalPresentationAnimator: NSObject {
 
+    /// Associated-object key: whether this presentation called the presenter's appearance methods.
+    private static var callsAppearanceKey: UInt8 = 0
+
     /**
      Enum representing the possible transition styles
      */
@@ -71,9 +74,13 @@ public class PanModalPresentationAnimator: NSObject {
 
         let presentable = panModalLayoutType(from: transitionContext)
 
-        // Calls viewWillAppear and viewWillDisappear
-        fromVC.beginAppearanceTransition(false, animated: true)
-        
+        // Calls viewWillAppear and viewWillDisappear. Decided once per presentation and kept on the
+        // presented controller, so dismissal makes the matching call even if traits changed meanwhile.
+        let callsAppearance = PanModalDefaults.callsPresenterAppearanceTransitions(fromVC)
+        objc_setAssociatedObject(toVC, &PanModalPresentationAnimator.callsAppearanceKey,
+                                 callsAppearance, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        if callsAppearance { fromVC.beginAppearanceTransition(false, animated: true) }
+
         // Presents the view in shortForm position, initially
         let yPos: CGFloat = presentable?.shortFormYPos ?? 0.0
 
@@ -93,7 +100,7 @@ public class PanModalPresentationAnimator: NSObject {
             panView.frame.origin.y = yPos
         }, config: presentable) { [weak self] didComplete in
             // Calls viewDidAppear and viewDidDisappear
-            fromVC.endAppearanceTransition()
+            if callsAppearance { fromVC.endAppearanceTransition() }
             transitionContext.completeTransition(didComplete)
             self?.feedbackGenerator = nil
         }
@@ -109,9 +116,10 @@ public class PanModalPresentationAnimator: NSObject {
             let fromVC = transitionContext.viewController(forKey: .from)
             else { return }
 
-        // Calls viewWillAppear and viewWillDisappear
-        toVC.beginAppearanceTransition(true, animated: true)
-        
+        // Calls viewWillAppear and viewWillDisappear, only if presentation called the disappear pair
+        let callsAppearance = objc_getAssociatedObject(fromVC, &PanModalPresentationAnimator.callsAppearanceKey) as? Bool ?? true
+        if callsAppearance { toVC.beginAppearanceTransition(true, animated: true) }
+
         let presentable = panModalLayoutType(from: transitionContext)
         let panView: UIView = transitionContext.containerView.panContainerView ?? fromVC.view
 
@@ -120,7 +128,7 @@ public class PanModalPresentationAnimator: NSObject {
         }, config: presentable) { didComplete in
             fromVC.view.removeFromSuperview()
             // Calls viewDidAppear and viewDidDisappear
-            toVC.endAppearanceTransition()
+            if callsAppearance { toVC.endAppearanceTransition() }
             transitionContext.completeTransition(didComplete)
         }
     }
