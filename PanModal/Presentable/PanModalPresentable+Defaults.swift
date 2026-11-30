@@ -105,7 +105,7 @@ public extension PanModalPresentable where Self: UIViewController {
     }
 
     var panModalWidthRatio: CGFloat {
-        return UIDevice.current.userInterfaceIdiom == .pad ? 0.5 : 1.0
+        return PanModalDefaults.widthRatio(self)
     }
 
     var closeButtonConfig: CloseButtonConfig {
@@ -138,6 +138,18 @@ public extension PanModalPresentable where Self: UIViewController {
 
     func panModalDidDismiss() {
 
+    }
+}
+
+/**
+ App-wide defaults for presentables that don't override the matching property.
+ */
+public enum PanModalDefaults {
+    /// Width ratio for presentables that don't override `panModalWidthRatio`. Re-read on every
+    /// layout pass, so it can follow the current traits (e.g. a foldable switching screens).
+    /// Default: half width, centred, on iPad; full width elsewhere.
+    public static var widthRatio: (UIViewController) -> CGFloat = { _ in
+        UIDevice.current.userInterfaceIdiom == .pad ? 0.5 : 1.0
     }
 }
 #endif
